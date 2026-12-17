@@ -3,25 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>XAUUSD Sniper Signal Scanner</title>
+  <title>XAUUSD Sniper Signal Bot (Strict TP/SL Lock)</title>
   <style>
     :root {
-      --bg: #0b0f14;
+      --bg: #0a0e13;
       --card: #121821;
-      --card-2: #18212d;
-      --border: #243040;
+      --card-2: #18212e;
+      --border: #253244;
       --text: #e6edf3;
       --muted: #8b9bb0;
       --gold: #f5b942;
       --green: #16c784;
       --red: #ea3943;
-      --blue: #3b82f6;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 20px; }
 
-    .container { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .wrap { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
 
     header {
       background: var(--card);
@@ -35,35 +34,35 @@
       gap: 12px;
     }
 
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
-    .brand h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.3px; }
+    .brand h1 { font-size: 1.15rem; font-weight: 800; }
     .brand span { color: var(--gold); }
-    .sub { font-size: 0.78rem; color: var(--muted); }
+    .sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
 
     .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    button, select {
+
+    button {
       background: var(--card-2);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 8px 14px;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       font-weight: 600;
       cursor: pointer;
       transition: 0.15s ease;
     }
     button:hover:not(:disabled) { border-color: var(--gold); }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-primary { background: var(--gold); color: #111; border-color: var(--gold); }
-    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
-    .btn-danger { border-color: var(--red); color: var(--red); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-gold { background: var(--gold); color: #111; border-color: var(--gold); }
+    .btn-gold:hover:not(:disabled) { filter: brightness(1.07); }
+    .btn-warn { border-color: var(--red); color: var(--red); }
 
     .tf-group { display: flex; background: var(--bg); padding: 3px; border-radius: 8px; border: 1px solid var(--border); }
     .tf-btn { border: none; background: transparent; padding: 6px 12px; font-size: 0.8rem; color: var(--muted); }
     .tf-btn.active { background: var(--card-2); color: var(--gold); }
 
-    .grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+    .grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 16px; }
     @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
 
     .card {
@@ -73,23 +72,28 @@
       padding: 18px;
     }
 
-    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-    .card-title { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); font-weight: 700; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .card-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); font-weight: 700; }
 
-    .price-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
-    .live-price { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-    .lock-badge {
-      padding: 4px 10px;
+    .lock-pill {
+      padding: 5px 11px;
       border-radius: 999px;
       font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.5px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
       border: 1px solid var(--border);
       color: var(--muted);
     }
-    .lock-badge.locked { background: rgba(245, 185, 66, 0.14); color: var(--gold); border-color: var(--gold); }
+    .lock-pill.is-locked {
+      background: rgba(245, 185, 66, 0.15);
+      color: var(--gold);
+      border-color: var(--gold);
+    }
 
-    .signal-box {
+    .spot-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+    .spot-price { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    .trade-box {
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -99,165 +103,153 @@
       gap: 12px;
     }
 
-    .signal-top { display: flex; justify-content: space-between; align-items: center; }
-    .dir-pill {
-      font-size: 0.9rem;
-      font-weight: 800;
-      padding: 5px 14px;
-      border-radius: 8px;
-      letter-spacing: 0.5px;
-    }
-    .dir-buy { background: rgba(22, 199, 132, 0.15); color: var(--green); border: 1px solid var(--green); }
-    .dir-sell { background: rgba(234, 57, 67, 0.15); color: var(--red); border: 1px solid var(--red); }
-    .dir-wait { background: rgba(139, 155, 176, 0.12); color: var(--muted); border: 1px solid var(--border); }
+    .trade-head { display: flex; justify-content: space-between; align-items: center; }
+    .badge { padding: 5px 12px; border-radius: 7px; font-size: 0.85rem; font-weight: 800; }
+    .b-none { background: rgba(139, 155, 176, 0.12); color: var(--muted); border: 1px solid var(--border); }
+    .b-buy { background: rgba(22, 199, 132, 0.15); color: var(--green); border: 1px solid var(--green); }
+    .b-sell { background: rgba(234, 57, 67, 0.15); color: var(--red); border: 1px solid var(--red); }
 
-    .levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    .level {
+    .prices-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .p-box {
       background: var(--card-2);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 12px;
     }
-    .level .lbl { font-size: 0.72rem; color: var(--muted); margin-bottom: 4px; }
-    .level .val { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .tp { color: var(--green); }
-    .sl { color: var(--red); }
-    .entry { color: var(--gold); }
+    .p-box .lbl { font-size: 0.7rem; color: var(--muted); margin-bottom: 4px; }
+    .p-box .num { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .c-entry { color: var(--gold); }
+    .c-tp { color: var(--green); }
+    .c-sl { color: var(--red); }
 
-    .progress-wrap { display: flex; flex-direction: column; gap: 6px; }
-    .progress-labels { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); }
-    .bar { height: 8px; background: var(--card-2); border-radius: 999px; overflow: hidden; position: relative; }
-    .bar-fill { height: 100%; width: 50%; background: var(--gold); transition: width 0.25s ease, background 0.25s ease; }
+    .meter-labels { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); margin-bottom: 6px; }
+    .meter { height: 8px; background: var(--card-2); border-radius: 999px; overflow: hidden; }
+    .meter-fill { height: 100%; width: 0%; background: var(--gold); transition: width 0.2s ease, background 0.2s ease; }
 
-    .telemetry { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-    .metric { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
-    .metric .lbl { font-size: 0.72rem; color: var(--muted); }
-    .metric .val { font-size: 1.05rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .metrics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .m-box { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .m-box .lbl { font-size: 0.7rem; color: var(--muted); }
+    .m-box .val { font-size: 1.05rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
 
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
-    .stat { text-align: center; background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
-    .stat .val { font-size: 1.1rem; font-weight: 800; }
-    .stat .lbl { font-size: 0.7rem; color: var(--muted); }
+    .summary-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+    .s-box { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-align: center; }
+    .s-box .val { font-size: 1.1rem; font-weight: 800; }
+    .s-box .lbl { font-size: 0.7rem; color: var(--muted); }
 
-    .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
     th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
-    th { color: var(--muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.6px; }
-    .res-win { color: var(--green); font-weight: 700; }
-    .res-loss { color: var(--red); font-weight: 700; }
-
-    .note { font-size: 0.75rem; color: var(--muted); text-align: center; padding-top: 4px; }
+    th { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.6px; }
+    .table-wrap { overflow-x: auto; }
+    .win { color: var(--green); font-weight: 700; }
+    .loss { color: var(--red); font-weight: 700; }
+    .foot { font-size: 0.75rem; color: var(--muted); text-align: center; }
   </style>
 </head>
 <body>
-  <div class="container">
+  <div class="wrap">
     <header>
       <div class="brand">
-        <div class="dot"></div>
-        <div>
-          <h1><span>XAUUSD</span> Sniper Signal Scanner</h1>
-          <div class="sub">Strict Signal Lock • Holds until TP or SL is tapped</div>
-        </div>
+        <h1><span>XAUUSD</span> Sniper Lock Bot</h1>
+        <div class="sub">Scans once, locks Entry / TP / SL, and stays locked until TP or SL is hit</div>
       </div>
-
       <div class="controls">
         <div class="tf-group">
           <button class="tf-btn" data-tf="M15">M15</button>
           <button class="tf-btn active" data-tf="H1">H1</button>
           <button class="tf-btn" data-tf="H4">H4</button>
         </div>
-        <button id="scanBtn" class="btn-primary">Scan Sniper Entry</button>
-        <button id="autoBtn">Auto Scan: ON</button>
-        <button id="clearBtn" class="btn-danger">Clear History</button>
+        <button id="scanBtn" class="btn-gold">Scan &amp; Lock Entry</button>
+        <button id="autoBtn">Auto Scan: OFF</button>
+        <button id="resetBtn" class="btn-warn">Clear History</button>
       </div>
     </header>
 
     <div class="grid">
       <div class="card">
-        <div class="card-header">
-          <span class="card-title">Active Signal Terminal</span>
-          <span id="lockBadge" class="lock-badge">UNLOCKED • READY</span>
+        <div class="card-top">
+          <span class="card-title">Locked Sniper Setup</span>
+          <span id="lockBadge" class="lock-pill">UNLOCKED • READY</span>
         </div>
 
-        <div class="price-row">
+        <div class="spot-row">
           <div>
-            <div class="sub">XAU / USD Spot (Simulated Feed)</div>
-            <div id="livePrice" class="live-price">$3,676.00</div>
+            <div class="sub">XAU / USD Live Feed</div>
+            <div id="spotPrice" class="spot-price">$3,676.00</div>
           </div>
           <div style="text-align:right">
             <div class="sub">Timeframe</div>
-            <div id="activeTf" style="font-weight:700; color:var(--gold)">H1</div>
+            <div id="tfLabel" style="font-weight:700; color:var(--gold)">H1</div>
           </div>
         </div>
 
-        <div class="signal-box">
-          <div class="signal-top">
-            <span id="dirPill" class="dir-pill dir-wait">WAITING FOR SCAN</span>
-            <span id="rrText" class="sub">R:R — 1:2.0</span>
+        <div class="trade-box">
+          <div class="trade-head">
+            <span id="dirBadge" class="badge b-none">NO LOCKED SIGNAL</span>
+            <span id="metaInfo" class="sub">R:R 1:2.0 • Click Scan &amp; Lock Entry</span>
           </div>
 
-          <div class="levels">
-            <div class="level">
-              <div class="lbl">SNIPER ENTRY</div>
-              <div id="entryVal" class="val entry">—</div>
+          <div class="prices-3">
+            <div class="p-box">
+              <div class="lbl">ENTRY</div>
+              <div id="entryOut" class="num c-entry">—</div>
             </div>
-            <div class="level">
-              <div class="lbl">TAKE PROFIT (TP)</div>
-              <div id="tpVal" class="val tp">—</div>
+            <div class="p-box">
+              <div class="lbl">TAKE PROFIT</div>
+              <div id="tpOut" class="num c-tp">—</div>
             </div>
-            <div class="level">
-              <div class="lbl">STOP LOSS (SL)</div>
-              <div id="slVal" class="val sl">—</div>
+            <div class="p-box">
+              <div class="lbl">STOP LOSS</div>
+              <div id="slOut" class="num c-sl">—</div>
             </div>
           </div>
 
-          <div class="progress-wrap">
-            <div class="progress-labels">
+          <div>
+            <div class="meter-labels">
               <span>SL</span>
-              <span id="statusText">No active trade locked</span>
+              <span id="livePnl">Waiting for signal</span>
               <span>TP</span>
             </div>
-            <div class="bar"><div id="progressBar" class="bar-fill"></div></div>
+            <div class="meter"><div id="meterFill" class="meter-fill"></div></div>
           </div>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-header">
-          <span class="card-title">Market Telemetry</span>
-          <span class="sub" id="clock">--:--:--</span>
+        <div class="card-top">
+          <span class="card-title">Market Readout</span>
+          <span id="clock" class="sub">--:--:--</span>
         </div>
 
-        <div class="telemetry">
-          <div class="metric">
-            <div class="lbl">EMA Trend (20/50)</div>
-            <div id="emaVal" class="val">Neutral</div>
+        <div class="metrics">
+          <div class="m-box">
+            <div class="lbl">EMA Bias (20/50)</div>
+            <div id="emaOut" class="val">Bullish</div>
           </div>
-          <div class="metric">
+          <div class="m-box">
             <div class="lbl">RSI (14)</div>
-            <div id="rsiVal" class="val">50.0</div>
+            <div id="rsiOut" class="val">52.0</div>
           </div>
-          <div class="metric">
+          <div class="m-box">
             <div class="lbl">ATR (14)</div>
-            <div id="atrVal" class="val">$12.50</div>
+            <div id="atrOut" class="val">$14.00</div>
           </div>
-          <div class="metric">
-            <div class="lbl">Structure Bias</div>
-            <div id="structVal" class="val">Consolidation</div>
+          <div class="m-box">
+            <div class="lbl">Lock Status</div>
+            <div id="lockStatusOut" class="val">Unlocked</div>
           </div>
         </div>
 
-        <div class="stats">
-          <div class="stat">
-            <div id="winCount" class="val tp">0</div>
+        <div class="summary-3">
+          <div class="s-box">
+            <div id="tpHits" class="val win">0</div>
             <div class="lbl">TP HIT</div>
           </div>
-          <div class="stat">
-            <div id="lossCount" class="val sl">0</div>
+          <div class="s-box">
+            <div id="slHits" class="val loss">0</div>
             <div class="lbl">SL HIT</div>
           </div>
-          <div class="stat">
-            <div id="winRate" class="val">0%</div>
+          <div class="s-box">
+            <div id="winPct" class="val">0%</div>
             <div class="lbl">WIN RATE</div>
           </div>
         </div>
@@ -265,266 +257,259 @@
     </div>
 
     <div class="card">
-      <div class="card-header">
-        <span class="card-title">Closed Signal History</span>
-        <span class="sub">Saved locally in browser</span>
+      <div class="card-top">
+        <span class="card-title">Completed Trades (TP / SL)</span>
+        <span class="sub">Unlocks automatically only when TP or SL is reached</span>
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Time</th>
+              <th>Opened</th>
               <th>TF</th>
-              <th>Type</th>
+              <th>Side</th>
               <th>Entry</th>
               <th>TP</th>
               <th>SL</th>
-              <th>Exit Price</th>
-              <th>Result</th>
+              <th>Closed At</th>
+              <th>Outcome</th>
             </tr>
           </thead>
-          <tbody id="historyBody">
-            <tr><td colspan="8" style="color:var(--muted); text-align:center;">No closed signals yet.</td></tr>
+          <tbody id="historyRows">
+            <tr><td colspan="8" style="color:var(--muted); text-align:center;">No closed trades yet.</td></tr>
           </tbody>
         </table>
       </div>
     </div>
 
-    <div class="note">
-      Note: Uses a simulated live XAUUSD price feed around $3,676 for demonstration and testing signal-locking logic. Not financial advice.
+    <div class="foot">
+      Simulated XAUUSD price stream seeded near $3,676.00 for testing strict TP/SL signal locking. Not financial advice.
     </div>
   </div>
 
   <script>
-    const tfConfig = {
-      M15: { atrBase: 6.5,  slMult: 1.5, tpMult: 3.0, volatility: 1.8 },
-      H1:  { atrBase: 14.0, slMult: 1.5, tpMult: 3.0, volatility: 2.8 },
-      H4:  { atrBase: 26.0, slMult: 1.4, tpMult: 2.8, volatility: 4.2 }
-    };
-
-    let state = {
-      price: 3676.00,
-      tf: 'H1',
-      autoScan: true,
-      activeSignal: null,
-      history: JSON.parse(localStorage.getItem('xau_sniper_history') || '[]'),
-      prices: Array.from({ length: 50 }, (_, i) => 3676 + Math.sin(i / 4) * 8)
+    const TF_SETTINGS = {
+      M15: { atr: 6.5,  slMult: 1.5, tpMult: 3.0, stepVol: 1.8 },
+      H1:  { atr: 14.0, slMult: 1.5, tpMult: 3.0, stepVol: 2.8 },
+      H4:  { atr: 26.0, slMult: 1.4, tpMult: 2.8, stepVol: 4.0 }
     };
 
     const $ = id => document.getElementById(id);
 
-    function fmt(n) {
-      return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const bot = {
+      price: 3676.00,
+      tf: 'H1',
+      autoScan: false, // OFF by default so signals never change on their own
+      lockedSignal: null,
+      history: JSON.parse(localStorage.getItem('xau_sniper_lock_v2') || '[]'),
+      series: Array.from({ length: 50 }, (_, i) => 3676 + Math.sin(i / 4) * 7)
+    };
+
+    function money(v) {
+      return '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
-    function calcIndicators() {
-      const p = state.prices;
-      const ema20 = p.slice(-20).reduce((a, b) => a + b, 0) / 20;
-      const ema50 = p.reduce((a, b) => a + b, 0) / p.length;
+    function analyzeMarket() {
+      const s = bot.series;
+      const ema20 = s.slice(-20).reduce((a, b) => a + b, 0) / 20;
+      const ema50 = s.reduce((a, b) => a + b, 0) / s.length;
 
-      let gains = 0, losses = 0;
-      for (let i = p.length - 14; i < p.length; i++) {
-        const diff = p[i] - p[i - 1];
-        if (diff >= 0) gains += diff; else losses -= diff;
+      let up = 0, down = 0;
+      for (let i = s.length - 14; i < s.length; i++) {
+        const diff = s[i] - s[i - 1];
+        if (diff >= 0) up += diff; else down -= diff;
       }
-      const rs = losses === 0 ? 100 : gains / losses;
-      const rsi = 100 - (100 / (1 + rs));
+      const rsi = down === 0 ? 100 : 100 - (100 / (1 + up / down));
+      const cfg = TF_SETTINGS[bot.tf];
+      const atr = cfg.atr * (0.9 + Math.random() * 0.2);
+      const bias = ema20 >= ema50 ? 'Bullish' : 'Bearish';
 
-      const cfg = tfConfig[state.tf];
-      const atr = cfg.atrBase * (0.85 + Math.random() * 0.3);
-      const trend = ema20 > ema50 ? 'Bullish' : 'Bearish';
-      const struct = trend === 'Bullish'
-        ? (rsi < 68 ? 'Higher Low Hold' : 'Overextended')
-        : (rsi > 32 ? 'Lower High Reject' : 'Oversold');
-
-      return { ema20, ema50, rsi, atr, trend, struct };
+      return { ema20, ema50, rsi, atr, bias };
     }
 
-    function lockSignal(direction, entry, tp, sl) {
-      state.activeSignal = {
-        time: new Date().toLocaleTimeString(),
-        tf: state.tf,
-        direction,
+    function scanAndLock() {
+      // Strictly refuse to overwrite while locked
+      if (bot.lockedSignal) return;
+
+      const info = analyzeMarket();
+      const cfg = TF_SETTINGS[bot.tf];
+      const slDist = info.atr * cfg.slMult;
+      const tpDist = info.atr * cfg.tpMult;
+
+      const side = info.bias === 'Bullish' ? 'BUY' : 'SELL';
+      const entry = bot.price;
+      const tp = side === 'BUY' ? entry + tpDist : entry - tpDist;
+      const sl = side === 'BUY' ? entry - slDist : entry + slDist;
+
+      bot.lockedSignal = {
+        opened: new Date().toLocaleTimeString(),
+        tf: bot.tf,
+        side,
         entry,
         tp,
-        sl
+        sl,
+        rr: (tpDist / slDist).toFixed(1)
       };
-      renderSignal();
+
+      renderLockedSignal();
+      renderMarket(info);
     }
 
-    function scanNow() {
-      if (state.activeSignal) return; // Strict lock until TP or SL is tapped
+    function checkTpOrSl() {
+      const sig = bot.lockedSignal;
+      if (!sig) return;
 
-      const ind = calcIndicators();
-      const cfg = tfConfig[state.tf];
-      const slDist = ind.atr * cfg.slMult;
-      const tpDist = ind.atr * cfg.tpMult;
-
-      let dir = null;
-      if (ind.trend === 'Bullish' && ind.rsi >= 40 && ind.rsi <= 68) dir = 'BUY';
-      else if (ind.trend === 'Bearish' && ind.rsi >= 32 && ind.rsi <= 60) dir = 'SELL';
-      else dir = ind.ema20 >= ind.ema50 ? 'BUY' : 'SELL';
-
-      const entry = state.price;
-      const tp = dir === 'BUY' ? entry + tpDist : entry - tpDist;
-      const sl = dir === 'BUY' ? entry - slDist : entry + slDist;
-
-      lockSignal(dir, entry, tp, sl);
-    }
-
-    function checkLockOutcome() {
-      const s = state.activeSignal;
-      if (!s) return;
-
-      let result = null;
-      if (s.direction === 'BUY') {
-        if (state.price >= s.tp) result = 'TP HIT';
-        else if (state.price <= s.sl) result = 'SL HIT';
+      let outcome = null;
+      if (sig.side === 'BUY') {
+        if (bot.price >= sig.tp) outcome = 'TP HIT';
+        else if (bot.price <= sig.sl) outcome = 'SL HIT';
       } else {
-        if (state.price <= s.tp) result = 'TP HIT';
-        else if (state.price >= s.sl) result = 'SL HIT';
+        if (bot.price <= sig.tp) outcome = 'TP HIT';
+        else if (bot.price >= sig.sl) outcome = 'SL HIT';
       }
 
-      if (result) {
-        state.history.unshift({
-          ...s,
-          exit: state.price,
-          result
+      if (outcome) {
+        bot.history.unshift({
+          ...sig,
+          closedAt: bot.price,
+          outcome
         });
-        state.history = state.history.slice(0, 50);
-        localStorage.setItem('xau_sniper_history', JSON.stringify(state.history));
-        state.activeSignal = null;
+        bot.history = bot.history.slice(0, 50);
+        localStorage.setItem('xau_sniper_lock_v2', JSON.stringify(bot.history));
+        bot.lockedSignal = null; // Unlocks ONLY after TP or SL is tapped
         renderHistory();
-        renderSignal();
       }
     }
 
-    function renderSignal() {
-      const s = state.activeSignal;
-      const lockBadge = $('lockBadge');
+    function renderLockedSignal() {
+      const sig = bot.lockedSignal;
+      const badge = $('lockBadge');
       const scanBtn = $('scanBtn');
-      const dirPill = $('dirPill');
-      const bar = $('progressBar');
+      const dirBadge = $('dirBadge');
+      const fill = $('meterFill');
 
-      if (!s) {
-        lockBadge.textContent = 'UNLOCKED • READY';
-        lockBadge.classList.remove('locked');
+      if (!sig) {
+        badge.textContent = 'UNLOCKED • READY';
+        badge.classList.remove('is-locked');
         scanBtn.disabled = false;
-        dirPill.textContent = 'WAITING FOR SCAN';
-        dirPill.className = 'dir-pill dir-wait';
-        $('entryVal').textContent = '—';
-        $('tpVal').textContent = '—';
-        $('slVal').textContent = '—';
-        $('statusText').textContent = 'No active trade locked';
-        bar.style.width = '0%';
+        dirBadge.textContent = 'NO LOCKED SIGNAL';
+        dirBadge.className = 'badge b-none';
+        $('metaInfo').textContent = 'Click Scan & Lock Entry to lock a setup';
+        $('entryOut').textContent = '—';
+        $('tpOut').textContent = '—';
+        $('slOut').textContent = '—';
+        $('livePnl').textContent = 'Waiting for signal';
+        fill.style.width = '0%';
         return;
       }
 
-      lockBadge.textContent = 'LOCKED UNTIL TP/SL';
-      lockBadge.classList.add('locked');
+      badge.textContent = 'LOCKED UNTIL TP / SL';
+      badge.classList.add('is-locked');
       scanBtn.disabled = true;
-      dirPill.textContent = `SNIPER ${s.direction} (${s.tf})`;
-      dirPill.className = `dir-pill ${s.direction === 'BUY' ? 'dir-buy' : 'dir-sell'}`;
-      $('entryVal').textContent = fmt(s.entry);
-      $('tpVal').textContent = fmt(s.tp);
-      $('slVal').textContent = fmt(s.sl);
+      dirBadge.textContent = `LOCKED ${sig.side} (${sig.tf})`;
+      dirBadge.className = `badge ${sig.side === 'BUY' ? 'b-buy' : 'b-sell'}`;
+      $('metaInfo').textContent = `R:R 1:${sig.rr} • Locked since ${sig.opened}`;
+      $('entryOut').textContent = money(sig.entry);
+      $('tpOut').textContent = money(sig.tp);
+      $('slOut').textContent = money(sig.sl);
 
-      const range = Math.abs(s.tp - s.sl);
-      const distFromSL = s.direction === 'BUY'
-        ? state.price - s.sl
-        : s.sl - state.price;
-      const pct = Math.max(0, Math.min(100, (distFromSL / range) * 100));
-      bar.style.width = pct.toFixed(1) + '%';
-      bar.style.background = pct >= 50 ? 'var(--green)' : 'var(--red)';
+      const span = Math.abs(sig.tp - sig.sl);
+      const fromSl = sig.side === 'BUY' ? bot.price - sig.sl : sig.sl - bot.price;
+      const pct = Math.max(0, Math.min(100, (fromSl / span) * 100));
+      fill.style.width = pct.toFixed(1) + '%';
+      fill.style.background = pct >= 50 ? 'var(--green)' : 'var(--red)';
 
-      const diff = s.direction === 'BUY' ? state.price - s.entry : s.entry - state.price;
-      $('statusText').textContent = `Live P/L: ${diff >= 0 ? '+' : ''}${diff.toFixed(2)} pts`;
+      const pts = sig.side === 'BUY' ? bot.price - sig.entry : sig.entry - bot.price;
+      $('livePnl').textContent = `Floating: ${pts >= 0 ? '+' : ''}${pts.toFixed(2)} pts`;
     }
 
-    function renderTelemetry(ind) {
-      $('livePrice').textContent = fmt(state.price);
-      $('activeTf').textContent = state.tf;
-      $('emaVal').textContent = ind.trend;
-      $('emaVal').style.color = ind.trend === 'Bullish' ? 'var(--green)' : 'var(--red)';
-      $('rsiVal').textContent = ind.rsi.toFixed(1);
-      $('atrVal').textContent = fmt(ind.atr);
-      $('structVal').textContent = ind.struct;
+    function renderMarket(info) {
+      $('spotPrice').textContent = money(bot.price);
+      $('tfLabel').textContent = bot.tf;
+      $('emaOut').textContent = info.bias;
+      $('emaOut').style.color = info.bias === 'Bullish' ? 'var(--green)' : 'var(--red)';
+      $('rsiOut').textContent = info.rsi.toFixed(1);
+      $('atrOut').textContent = money(info.atr);
+      $('lockStatusOut').textContent = bot.lockedSignal ? 'Locked' : 'Unlocked';
+      $('lockStatusOut').style.color = bot.lockedSignal ? 'var(--gold)' : 'var(--muted)';
       $('clock').textContent = new Date().toLocaleTimeString();
     }
 
     function renderHistory() {
-      const body = $('historyBody');
-      const wins = state.history.filter(h => h.result === 'TP HIT').length;
-      const losses = state.history.filter(h => h.result === 'SL HIT').length;
+      const tbody = $('historyRows');
+      const wins = bot.history.filter(x => x.outcome === 'TP HIT').length;
+      const losses = bot.history.filter(x => x.outcome === 'SL HIT').length;
       const total = wins + losses;
 
-      $('winCount').textContent = wins;
-      $('lossCount').textContent = losses;
-      $('winRate').textContent = total ? Math.round((wins / total) * 100) + '%' : '0%';
+      $('tpHits').textContent = wins;
+      $('slHits').textContent = losses;
+      $('winPct').textContent = total ? Math.round((wins / total) * 100) + '%' : '0%';
 
-      if (!state.history.length) {
-        body.innerHTML = '<tr><td colspan="8" style="color:var(--muted); text-align:center;">No closed signals yet.</td></tr>';
+      if (!bot.history.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="color:var(--muted); text-align:center;">No closed trades yet.</td></tr>';
         return;
       }
 
-      body.innerHTML = state.history.map(h => `
+      tbody.innerHTML = bot.history.map(item => `
         <tr>
-          <td>${h.time}</td>
-          <td>${h.tf}</td>
-          <td style="color:${h.direction === 'BUY' ? 'var(--green)' : 'var(--red)'}; font-weight:700">${h.direction}</td>
-          <td>${fmt(h.entry)}</td>
-          <td>${fmt(h.tp)}</td>
-          <td>${fmt(h.sl)}</td>
-          <td>${fmt(h.exit)}</td>
-          <td class="${h.result === 'TP HIT' ? 'res-win' : 'res-loss'}">${h.result}</td>
+          <td>${item.opened}</td>
+          <td>${item.tf}</td>
+          <td style="color:${item.side === 'BUY' ? 'var(--green)' : 'var(--red)'}; font-weight:700">${item.side}</td>
+          <td>${money(item.entry)}</td>
+          <td>${money(item.tp)}</td>
+          <td>${money(item.sl)}</td>
+          <td>${money(item.closedAt)}</td>
+          <td class="${item.outcome === 'TP HIT' ? 'win' : 'loss'}">${item.outcome}</td>
         </tr>
       `).join('');
     }
 
-    function tick() {
-      const cfg = tfConfig[state.tf];
-      const delta = (Math.random() - 0.5) * cfg.volatility;
-      state.price = +(state.price + delta).toFixed(2);
-      state.prices.push(state.price);
-      if (state.prices.length > 50) state.prices.shift();
+    function stepPrice() {
+      const cfg = TF_SETTINGS[bot.tf];
+      bot.price = +(bot.price + (Math.random() - 0.5) * cfg.stepVol).toFixed(2);
+      bot.series.push(bot.price);
+      if (bot.series.length > 50) bot.series.shift();
 
-      const ind = calcIndicators();
-      renderTelemetry(ind);
+      const info = analyzeMarket();
+      renderMarket(info);
 
-      if (state.activeSignal) {
-        checkLockOutcome();
-        renderSignal();
-      } else if (state.autoScan) {
-        scanNow();
+      if (bot.lockedSignal) {
+        checkTpOrSl();
+        renderLockedSignal();
+      } else if (bot.autoScan) {
+        scanAndLock();
       }
     }
 
-    // Event Listeners
-    $('scanBtn').addEventListener('click', scanNow);
+    $('scanBtn').addEventListener('click', scanAndLock);
+
     $('autoBtn').addEventListener('click', () => {
-      state.autoScan = !state.autoScan;
-      $('autoBtn').textContent = `Auto Scan: ${state.autoScan ? 'ON' : 'OFF'}`;
+      bot.autoScan = !bot.autoScan;
+      $('autoBtn').textContent = `Auto Scan: ${bot.autoScan ? 'ON' : 'OFF'}`;
+      if (bot.autoScan && !bot.lockedSignal) scanAndLock();
     });
-    $('clearBtn').addEventListener('click', () => {
-      state.history = [];
-      localStorage.removeItem('xau_sniper_history');
+
+    $('resetBtn').addEventListener('click', () => {
+      bot.history = [];
+      localStorage.removeItem('xau_sniper_lock_v2');
       renderHistory();
     });
 
     document.querySelectorAll('.tf-btn').forEach(btn => {
       btn.addEventListener('click', () => {
+        // Prevent switching timeframe while locked so the active setup stays untouched
+        if (bot.lockedSignal) return;
         document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        state.tf = btn.dataset.tf;
-        renderTelemetry(calcIndicators());
+        bot.tf = btn.dataset.tf;
+        renderMarket(analyzeMarket());
       });
     });
 
-    // Init
     renderHistory();
-    renderTelemetry(calcIndicators());
-    renderSignal();
-    setInterval(tick, 1000);
+    renderMarket(analyzeMarket());
+    renderLockedSignal();
+    setInterval(stepPrice, 1000);
   </script>
 </body>
 </html>
