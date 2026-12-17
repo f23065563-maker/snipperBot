@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>XAUUSD Sniper Signal Bot (Strict TP/SL Lock)</title>
+  <title>XAUUSD Sniper Signal Bot (Stable Bias & TP/SL Lock)</title>
   <style>
     :root {
       --bg: #0a0e13;
@@ -150,7 +150,7 @@
     <header>
       <div class="brand">
         <h1><span>XAUUSD</span> Sniper Lock Bot</h1>
-        <div class="sub">Scans once, locks Entry / TP / SL, and stays locked until TP or SL is hit</div>
+        <div class="sub">Buffered trend bias + strict lock until TP or SL is hit</div>
       </div>
       <div class="controls">
         <div class="tf-group">
@@ -222,7 +222,7 @@
 
         <div class="metrics">
           <div class="m-box">
-            <div class="lbl">EMA Bias (20/50)</div>
+            <div class="lbl">Buffered Bias</div>
             <div id="emaOut" class="val">Bullish</div>
           </div>
           <div class="m-box">
@@ -283,15 +283,15 @@
     </div>
 
     <div class="foot">
-      Simulated XAUUSD price stream seeded near $3,676.00 for testing strict TP/SL signal locking. Not financial advice.
+      Simulated XAUUSD price stream seeded near $3,676.00 with a trend buffer to prevent rapid bias flips. Not financial advice.
     </div>
   </div>
 
   <script>
     const TF_SETTINGS = {
-      M15: { atr: 6.5,  slMult: 1.5, tpMult: 3.0, stepVol: 1.8 },
-      H1:  { atr: 14.0, slMult: 1.5, tpMult: 3.0, stepVol: 2.8 },
-      H4:  { atr: 26.0, slMult: 1.4, tpMult: 2.8, stepVol: 4.0 }
+      M15: { atr: 6.5,  slMult: 1.5, tpMult: 3.0, stepVol: 1.8, buffer: 1.6 },
+      H1:  { atr: 14.0, slMult: 1.5, tpMult: 3.0, stepVol: 2.8, buffer: 2.5 },
+      H4:  { atr: 26.0, slMult: 1.4, tpMult: 2.8, stepVol: 4.0, buffer: 3.8 }
     };
 
     const $ = id => document.getElementById(id);
@@ -299,10 +299,11 @@
     const bot = {
       price: 3676.00,
       tf: 'H1',
-      autoScan: false, // OFF by default so signals never change on their own
+      autoScan: false,
       lockedSignal: null,
-      history: JSON.parse(localStorage.getItem('xau_sniper_lock_v2') || '[]'),
-      series: Array.from({ length: 50 }, (_, i) => 3676 + Math.sin(i / 4) * 7)
+      lastBias: 'Bullish', // Holds bias unless buffer threshold is crossed
+      history: JSON.parse(localStorage.getItem('xau_sniper_lock_v3') || '[]'),
+      series: Array.from({ length: 60 }, (_, i) => 3676 + Math.sin(i / 5) * 6)
     };
 
     function money(v) {
@@ -311,8 +312,17 @@
 
     function analyzeMarket() {
       const s = bot.series;
-      const ema20 = s.slice(-20).reduce((a, b) => a + b, 0) / 20;
-      const ema50 = s.reduce((a, b) => a + b, 0) / s.length;
+      const cfg = TF_SETTINGS[bot.tf];
+      const emaFast = s.slice(-20).reduce((a, b) => a + b, 0) / 20;
+      const emaSlow = s.reduce((a, b) => a + b, 0) / s.length;
+      const spread = emaFast - emaSlow;
+
+      // Require spread to cross +/- buffer before flipping bias
+      if (spread > cfg.buffer) {
+        bot.lastBias = 'Bullish';
+      } else if (spread < -cfg.buffer) {
+        bot.lastBias = 'Bearish';
+      }
 
       let up = 0, down = 0;
       for (let i = s.length - 14; i < s.length; i++) {
@@ -320,15 +330,12 @@
         if (diff >= 0) up += diff; else down -= diff;
       }
       const rsi = down === 0 ? 100 : 100 - (100 / (1 + up / down));
-      const cfg = TF_SETTINGS[bot.tf];
-      const atr = cfg.atr * (0.9 + Math.random() * 0.2);
-      const bias = ema20 >= ema50 ? 'Bullish' : 'Bearish';
+      const atr = cfg.atr;
 
-      return { ema20, ema50, rsi, atr, bias };
+      return { emaFast, emaSlow, rsi, atr, bias: bot.lastBias };
     }
 
     function scanAndLock() {
-      // Strictly refuse to overwrite while locked
       if (bot.lockedSignal) return;
 
       const info = analyzeMarket();
@@ -375,8 +382,8 @@
           outcome
         });
         bot.history = bot.history.slice(0, 50);
-        localStorage.setItem('xau_sniper_lock_v2', JSON.stringify(bot.history));
-        bot.lockedSignal = null; // Unlocks ONLY after TP or SL is tapped
+        localStorage.setItem('xau_sniper_lock_v3', JSON.stringify(bot.history));
+        bot.lockedSignal = null;
         renderHistory();
       }
     }
@@ -468,7 +475,7 @@
       const cfg = TF_SETTINGS[bot.tf];
       bot.price = +(bot.price + (Math.random() - 0.5) * cfg.stepVol).toFixed(2);
       bot.series.push(bot.price);
-      if (bot.series.length > 50) bot.series.shift();
+      if (bot.series.length > 60) bot.series.shift();
 
       const info = analyzeMarket();
       renderMarket(info);
@@ -491,13 +498,12 @@
 
     $('resetBtn').addEventListener('click', () => {
       bot.history = [];
-      localStorage.removeItem('xau_sniper_lock_v2');
+      localStorage.removeItem('xau_sniper_lock_v3');
       renderHistory();
     });
 
     document.querySelectorAll('.tf-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        // Prevent switching timeframe while locked so the active setup stays untouched
         if (bot.lockedSignal) return;
         document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
